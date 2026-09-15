@@ -1,0 +1,141 @@
+package de.ble1st.galerie.data
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import de.ble1st.galerie.GalerieApp
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkRequest
+import androidx.work.workDataOf
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.flow.first
+import java.util.concurrent.TimeUnit
+
+/**
+ * Lädt Fotos/Videos per WebDAV hoch. Läuft als [CoroutineWorker] statt als eigener Foreground
+ * Service (anders als [de.ble1st.dateimanager]s FileOperationService) – für "irgendwann
+ * zuverlässig im Hintergrund erledigen, auch über App-Neustarts/Reboots hinweg" ist WorkManager
+ * die von Google empfohlene Komponente: eingebaute Retries mit Backoff, Netzwerk-Constraint, und
+ * die Warteschlange übersteht sowohl das Beenden der App als auch einen Geräteneustart.
+ */
+class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = buildForegroundInfo(0, 1)
+
+    override suspend fun doWork(): Result {
+        val app = applicationContext as GalerieApp
+        val config = app.credentialsStore.config.first()
+        if (!config.isConfigured) return Result.failure()
+
+        val client = runCatching { WebDavClient(config) }.getOrElse { return Result.failure() }
+
+        val mode = inputData.getString(KEY_MODE) ?: MODE_SELECTED
+        val uris: List<Uri> = if (mode == MODE_ALL) {
+            app.mediaRepository.loadAll().map { it.uri }
+        } else {
+            (inputData.getStringArray(KEY_URIS) ?: emptyArray()).map { Uri.parse(it) }
+        }
+        if (uris.isEmpty()) return Result.success()
+
+        setForeground(buildForegroundInfo(0, uris.size))
+
+        var transientFailure = false
+        var done = 0
+        for (uri in uris) {
+            val item = app.mediaRepository.loadMetadata(uri)
+            if (item == null) {
+                done++
+                continue
+            }
+            if (!app.uploadRecordStore.isUploaded(item.dedupeKey)) {
+                val remotePath = UploadPathBuilder.remotePath(config.remoteFolder, item.displayName, item.dateAddedSeconds)
+                val remoteDir = remotePath.substringBeforeLast('/', "")
+                if (remoteDir.isNotEmpty()) client.ensureDirectory(remoteDir)
+
+                val result = client.upload(
+                    path = remotePath,
+                    mimeType = item.mimeType,
+                    length = item.sizeBytes,
+                    openStream = {
+                        applicationContext.contentResolver.openInputStream(uri)
+                            ?: throw java.io.IOException("Datei nicht mehr lesbar: $uri")
+                    },
+                    onProgress = { _, _ -> },
+                )
+                result.onSuccess { app.uploadRecordStore.markUploaded(item.dedupeKey, remotePath) }
+                result.onFailure { transientFailure = true }
+            }
+            done++
+            setProgress(workDataOf(KEY_PROGRESS_DONE to done, KEY_PROGRESS_TOTAL to uris.size))
+            setForeground(buildForegroundInfo(done, uris.size))
+        }
+
+        return if (transientFailure) Result.retry() else Result.success()
+    }
+
+    private fun buildForegroundInfo(done: Int, total: Int): ForegroundInfo {
+        val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "WebDAV-Upload", NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setContentTitle("Fotos werden hochgeladen")
+            .setContentText("$done von $total")
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setOngoing(true)
+            .setProgress(total, done, false)
+            .build()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+    }
+
+    companion object {
+        const val UNIQUE_WORK_NAME = "galerie-uploads"
+        private const val CHANNEL_ID = "webdav_upload"
+        private const val NOTIFICATION_ID = 9101
+        private const val KEY_URIS = "uris"
+        private const val KEY_MODE = "mode"
+        private const val MODE_SELECTED = "selected"
+        private const val MODE_ALL = "all"
+        const val KEY_PROGRESS_DONE = "progress_done"
+        const val KEY_PROGRESS_TOTAL = "progress_total"
+
+        private fun enqueue(context: Context, data: androidx.work.Data) {
+            val request = OneTimeWorkRequestBuilder<UploadWorker>()
+                .setInputData(data)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS)
+                .build()
+            // APPEND statt REPLACE: mehrere Uploadanstöße reihen sich hintereinander ein, statt
+            // parallel auf denselben WebDAV-Server loszulaufen.
+            WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        }
+
+        fun enqueueSelected(context: Context, uris: List<Uri>) {
+            enqueue(
+                context,
+                workDataOf(KEY_MODE to MODE_SELECTED, KEY_URIS to uris.map { it.toString() }.toTypedArray()),
+            )
+        }
+
+        fun enqueueAll(context: Context) {
+            enqueue(context, workDataOf(KEY_MODE to MODE_ALL))
+        }
+    }
+}

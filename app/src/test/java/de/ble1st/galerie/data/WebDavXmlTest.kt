@@ -1,0 +1,91 @@
+package de.ble1st.galerie.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WebDavXmlTest {
+
+    @Test
+    fun `parseMultistatus liest Ordner und Datei mit Praefix D`() {
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <D:multistatus xmlns:D="DAV:">
+              <D:response>
+                <D:href>/Galerie/</D:href>
+                <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat>
+              </D:response>
+              <D:response>
+                <D:href>/Galerie/2026/</D:href>
+                <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat>
+              </D:response>
+              <D:response>
+                <D:href>/Galerie/foto.jpg</D:href>
+                <D:propstat><D:prop>
+                  <D:resourcetype/>
+                  <D:getcontentlength>12345</D:getcontentlength>
+                  <D:getlastmodified>Tue, 15 Sep 2026 10:00:00 GMT</D:getlastmodified>
+                </D:prop></D:propstat>
+              </D:response>
+            </D:multistatus>
+        """.trimIndent()
+
+        val entries = WebDavXml.parseMultistatus(xml)
+
+        assertEquals(2, entries.size) // die erste <response> (der Ordner selbst) wird übersprungen
+        val folder = entries.first { it.name == "2026" }
+        assertTrue(folder.isDirectory)
+        val file = entries.first { it.name == "foto.jpg" }
+        assertEquals(false, file.isDirectory)
+        assertEquals(12345L, file.sizeBytes)
+    }
+
+    @Test
+    fun `parseMultistatus funktioniert ohne Namespace-Praefix`() {
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <multistatus xmlns="DAV:">
+              <response>
+                <href>/Galerie/</href>
+                <propstat><prop><resourcetype><collection/></resourcetype></prop></propstat>
+              </response>
+              <response>
+                <href>/Galerie/video.mp4</href>
+                <propstat><prop>
+                  <resourcetype/>
+                  <getcontentlength>999</getcontentlength>
+                </prop></propstat>
+              </response>
+            </multistatus>
+        """.trimIndent()
+
+        val entries = WebDavXml.parseMultistatus(xml)
+
+        assertEquals(1, entries.size)
+        assertEquals("video.mp4", entries.first().name)
+        assertEquals(999L, entries.first().sizeBytes)
+    }
+
+    @Test
+    fun `parseMultistatus dekodiert URL-kodierte Dateinamen`() {
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <D:multistatus xmlns:D="DAV:">
+              <D:response><D:href>/Galerie/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+              <D:response>
+                <D:href>/Galerie/Bild%20mit%20Leerzeichen.jpg</D:href>
+                <D:propstat><D:prop><D:resourcetype/><D:getcontentlength>1</D:getcontentlength></D:prop></D:propstat>
+              </D:response>
+            </D:multistatus>
+        """.trimIndent()
+
+        val entries = WebDavXml.parseMultistatus(xml)
+
+        assertEquals("Bild mit Leerzeichen.jpg", entries.first().name)
+    }
+
+    @Test
+    fun `parseMultistatus liefert leere Liste fuer leeren String`() {
+        assertTrue(WebDavXml.parseMultistatus("").isEmpty())
+    }
+}

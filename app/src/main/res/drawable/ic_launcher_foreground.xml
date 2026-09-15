@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material-3-Expressive-Galerie-Symbol: Bilderrahmen mit Sonne/Bergen, dahinter ein akzentfarbener
+     Peek-Kreis (gleiches Gestaltungsmuster wie das Dateimanager-Icon) – bleibt im sicheren 66dp-
+     Bereich des 108dp-Adaptive-Icon-Rasters. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFB74D" android:pathData="M80,32 m-13,0 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 z" />
+    <path
+        android:fillColor="#FFF7EE"
+        android:pathData="M30,30 h48 a8,8 0 0,1 8,8 v32 a8,8 0 0,1 -8,8 h-48 a8,8 0 0,1 -8,-8 v-32 a8,8 0 0,1 8,-8 z" />
+    <path android:fillColor="#FFB74D" android:pathData="M32,40 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 z" />
+    <path android:fillColor="#00695C" android:pathData="M26,72 L42,46 L52,58 L62,42 L82,72 Z" />
+</vector>
