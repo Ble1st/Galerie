@@ -63,18 +63,34 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 val remoteDir = remotePath.substringBeforeLast('/', "")
                 if (remoteDir.isNotEmpty()) client.ensureDirectory(remoteDir)
 
-                val result = client.upload(
-                    path = remotePath,
-                    mimeType = item.mimeType,
-                    length = item.sizeBytes,
-                    openStream = {
-                        applicationContext.contentResolver.openInputStream(uri)
-                            ?: throw java.io.IOException("Datei nicht mehr lesbar: $uri")
-                    },
-                    onProgress = { _, _ -> },
-                )
-                result.onSuccess { app.uploadRecordStore.markUploaded(item.dedupeKey, remotePath) }
-                result.onFailure { transientFailure = true }
+                // GPS-Tags werden – falls aktiviert – in eine Cache-Kopie gestrippt, bevor die
+                // eigentlichen Bytes rausgehen; das Original in der Mediathek bleibt unverändert.
+                val strippedFile = if (config.stripLocationOnUpload) {
+                    LocationStripper.stripToTempFile(applicationContext, uri, item.mimeType, applicationContext.cacheDir)
+                } else {
+                    null
+                }
+                try {
+                    val uploadLength = strippedFile?.length() ?: item.sizeBytes
+                    val result = client.upload(
+                        path = remotePath,
+                        mimeType = item.mimeType,
+                        length = uploadLength,
+                        openStream = {
+                            if (strippedFile != null) {
+                                strippedFile.inputStream()
+                            } else {
+                                applicationContext.contentResolver.openInputStream(uri)
+                                    ?: throw java.io.IOException("Datei nicht mehr lesbar: $uri")
+                            }
+                        },
+                        onProgress = { _, _ -> },
+                    )
+                    result.onSuccess { app.uploadRecordStore.markUploaded(item.dedupeKey, remotePath) }
+                    result.onFailure { transientFailure = true }
+                } finally {
+                    strippedFile?.delete()
+                }
             }
             done++
             setProgress(workDataOf(KEY_PROGRESS_DONE to done, KEY_PROGRESS_TOTAL to uris.size))

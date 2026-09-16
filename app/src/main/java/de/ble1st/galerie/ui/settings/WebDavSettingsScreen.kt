@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -133,6 +134,21 @@ fun WebDavSettingsScreen(viewModel: WebDavSettingsViewModel, onBack: () -> Unit)
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.padding(end = 12.dp)) {
+                    Text("Standort vor Upload entfernen", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Entfernt GPS-Tags aus dem EXIF-Header von Fotos, bevor sie hochgeladen werden.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = state.stripLocationOnUpload, onCheckedChange = viewModel::updateStripLocation)
+            }
 
             Row(modifier = Modifier.padding(top = 20.dp)) {
                 OutlinedButton(onClick = { withCleartextGuard(viewModel::testConnection) }, enabled = !state.testing) {

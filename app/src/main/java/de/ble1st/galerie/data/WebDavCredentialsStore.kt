@@ -18,6 +18,10 @@ data class WebDavConfig(
     /** Nutzer hat der Warnung "unverschlüsseltes HTTP" ausdrücklich zugestimmt – ohne das lehnt
      * [de.ble1st.galerie.data.WebDavClient] jede http://-Verbindung ab. */
     val cleartextConfirmed: Boolean = false,
+    /** GrapheneOS-Camera-inspiriert: GPS-Standort-Tags werden vor dem Hochladen aus dem EXIF-Header
+     * entfernt (nur Bilder, siehe [UploadWorker]) – der Server soll keine Standortdaten bekommen,
+     * die beim eigentlichen Fotografieren nie zum Teilen gedacht waren. */
+    val stripLocationOnUpload: Boolean = true,
 ) {
     val isConfigured: Boolean get() = serverUrl.isNotBlank()
 }
@@ -32,6 +36,7 @@ class WebDavCredentialsStore(private val context: Context) {
         val PASSWORD_ENCRYPTED = stringPreferencesKey("password_encrypted")
         val REMOTE_FOLDER = stringPreferencesKey("remote_folder")
         val CLEARTEXT_CONFIRMED = booleanPreferencesKey("cleartext_confirmed")
+        val STRIP_LOCATION = booleanPreferencesKey("strip_location_on_upload")
     }
 
     val config: Flow<WebDavConfig> = context.dataStore.data.map { prefs ->
@@ -45,6 +50,7 @@ class WebDavCredentialsStore(private val context: Context) {
             password = password,
             remoteFolder = prefs[Keys.REMOTE_FOLDER] ?: "/Galerie",
             cleartextConfirmed = prefs[Keys.CLEARTEXT_CONFIRMED] ?: false,
+            stripLocationOnUpload = prefs[Keys.STRIP_LOCATION] ?: true,
         )
     }
 
@@ -55,6 +61,7 @@ class WebDavCredentialsStore(private val context: Context) {
             prefs[Keys.PASSWORD_ENCRYPTED] = CryptoBox.encrypt(config.password)
             prefs[Keys.REMOTE_FOLDER] = config.remoteFolder.ifBlank { "/Galerie" }
             prefs[Keys.CLEARTEXT_CONFIRMED] = config.cleartextConfirmed
+            prefs[Keys.STRIP_LOCATION] = config.stripLocationOnUpload
         }
     }
 

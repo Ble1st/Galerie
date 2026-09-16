@@ -19,6 +19,7 @@ data class WebDavSettingsUiState(
     val password: String = "",
     val remoteFolder: String = "/Galerie",
     val cleartextConfirmed: Boolean = false,
+    val stripLocationOnUpload: Boolean = true,
     val testing: Boolean = false,
     val testResult: String? = null,
     val saved: Boolean = false,
@@ -41,6 +42,7 @@ class WebDavSettingsViewModel(application: Application) : AndroidViewModel(appli
                     password = config.password,
                     remoteFolder = config.remoteFolder,
                     cleartextConfirmed = config.cleartextConfirmed,
+                    stripLocationOnUpload = config.stripLocationOnUpload,
                 )
             }
         }
@@ -51,6 +53,7 @@ class WebDavSettingsViewModel(application: Application) : AndroidViewModel(appli
     fun updatePassword(value: String) = _uiState.update { it.copy(password = value, saved = false) }
     fun updateRemoteFolder(value: String) = _uiState.update { it.copy(remoteFolder = value, saved = false) }
     fun confirmCleartext() = _uiState.update { it.copy(cleartextConfirmed = true) }
+    fun updateStripLocation(value: Boolean) = _uiState.update { it.copy(stripLocationOnUpload = value, saved = false) }
 
     private fun currentConfig(): WebDavConfig {
         val state = _uiState.value
@@ -60,6 +63,7 @@ class WebDavSettingsViewModel(application: Application) : AndroidViewModel(appli
             password = state.password,
             remoteFolder = state.remoteFolder,
             cleartextConfirmed = state.cleartextConfirmed,
+            stripLocationOnUpload = state.stripLocationOnUpload,
         )
     }
 

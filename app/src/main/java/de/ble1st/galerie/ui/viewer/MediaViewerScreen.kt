@@ -12,6 +12,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,7 +39,7 @@ import de.ble1st.galerie.data.MediaItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MediaViewerScreen(items: List<MediaItem>, startId: Long, onBack: () -> Unit) {
+fun MediaViewerScreen(items: List<MediaItem>, startId: Long, onBack: () -> Unit, onEdit: (MediaItem) -> Unit = {}) {
     val startIndex = remember(items, startId) {
         items.indexOfFirst { it.id == startId }.coerceAtLeast(0)
     }
@@ -50,10 +51,16 @@ fun MediaViewerScreen(items: List<MediaItem>, startId: Long, onBack: () -> Unit)
             TopAppBar(
                 title = { Text(current?.displayName.orEmpty(), maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
+                actions = {
+                    if (current != null && !current.isVideo) {
+                        IconButton(onClick = { onEdit(current) }) { Icon(Icons.Filled.Edit, contentDescription = "Bearbeiten") }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Black.copy(alpha = 0.6f),
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White,
                 ),
             )
         },
