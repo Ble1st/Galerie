@@ -88,4 +88,17 @@ class WebDavXmlTest {
     fun `parseMultistatus liefert leere Liste fuer leeren String`() {
         assertTrue(WebDavXml.parseMultistatus("").isEmpty())
     }
+
+    @Test(expected = Exception::class)
+    fun `parseMultistatus lehnt eine eingebettete DOCTYPE-Deklaration ab (XXE-Haertung)`() {
+        val xml = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <!DOCTYPE multistatus [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+            <D:multistatus xmlns:D="DAV:">
+              <D:response><D:href>/Galerie/&xxe;</D:href></D:response>
+            </D:multistatus>
+        """.trimIndent()
+
+        WebDavXml.parseMultistatus(xml)
+    }
 }

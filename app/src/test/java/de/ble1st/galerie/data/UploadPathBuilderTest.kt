@@ -33,4 +33,22 @@ class UploadPathBuilderTest {
 
         assertEquals("2026/03/bild.png", path)
     }
+
+    @Test
+    fun `remotePath ersetzt Schraegstriche im Dateinamen statt ein Pfadsegment einzuschleusen`() {
+        val seconds = ZonedDateTime.of(2026, 3, 1, 0, 0, 0, 0, ZoneId.systemDefault()).toEpochSecond()
+
+        val path = UploadPathBuilder.remotePath("Galerie", "../../etc/passwd", seconds)
+
+        assertEquals("Galerie/2026/03/.._.._etc_passwd", path)
+    }
+
+    @Test
+    fun `remotePath ersetzt einen reinen Traversal-Namen durch einen Platzhalter`() {
+        val seconds = ZonedDateTime.of(2026, 3, 1, 0, 0, 0, 0, ZoneId.systemDefault()).toEpochSecond()
+
+        val path = UploadPathBuilder.remotePath("Galerie", "..", seconds)
+
+        assertEquals("Galerie/2026/03/datei", path)
+    }
 }

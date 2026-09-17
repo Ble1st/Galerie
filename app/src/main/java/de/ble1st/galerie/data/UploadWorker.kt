@@ -52,6 +52,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
         var transientFailure = false
         var done = 0
+        val locationStripFailures = mutableListOf<String>()
         for (uri in uris) {
             val item = app.mediaRepository.loadMetadata(uri)
             if (item == null) {
@@ -59,37 +60,47 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 continue
             }
             if (!app.uploadRecordStore.isUploaded(item.dedupeKey)) {
-                val remotePath = UploadPathBuilder.remotePath(config.remoteFolder, item.displayName, item.dateAddedSeconds)
-                val remoteDir = remotePath.substringBeforeLast('/', "")
-                if (remoteDir.isNotEmpty()) client.ensureDirectory(remoteDir)
-
                 // GPS-Tags werden – falls aktiviert – in eine Cache-Kopie gestrippt, bevor die
                 // eigentlichen Bytes rausgehen; das Original in der Mediathek bleibt unverändert.
-                val strippedFile = if (config.stripLocationOnUpload) {
+                val stripOutcome = if (config.stripLocationOnUpload) {
                     LocationStripper.stripToTempFile(applicationContext, uri, item.mimeType, applicationContext.cacheDir)
                 } else {
                     null
                 }
-                try {
-                    val uploadLength = strippedFile?.length() ?: item.sizeBytes
-                    val result = client.upload(
-                        path = remotePath,
-                        mimeType = item.mimeType,
-                        length = uploadLength,
-                        openStream = {
-                            if (strippedFile != null) {
-                                strippedFile.inputStream()
-                            } else {
-                                applicationContext.contentResolver.openInputStream(uri)
-                                    ?: throw java.io.IOException("Datei nicht mehr lesbar: $uri")
-                            }
-                        },
-                        onProgress = { _, _ -> },
-                    )
-                    result.onSuccess { app.uploadRecordStore.markUploaded(item.dedupeKey, remotePath) }
-                    result.onFailure { transientFailure = true }
-                } finally {
-                    strippedFile?.delete()
+
+                if (stripOutcome is LocationStripper.StripOutcome.Failed) {
+                    // Sicherheitsanforderung: bei aktivierter Standort-Entfernung darf NIE auf das
+                    // unveränderte Original mit vollständigen GPS-Daten zurückgefallen werden.
+                    // Diese Datei bleibt als "nicht hochgeladen" markiert statt ungeschützt
+                    // hochzugehen; der Nutzer wird am Ende per Benachrichtigung gewarnt.
+                    locationStripFailures += item.displayName
+                } else {
+                    val remotePath = UploadPathBuilder.remotePath(config.remoteFolder, item.displayName, item.dateAddedSeconds)
+                    val remoteDir = remotePath.substringBeforeLast('/', "")
+                    if (remoteDir.isNotEmpty()) client.ensureDirectory(remoteDir)
+
+                    val strippedFile = (stripOutcome as? LocationStripper.StripOutcome.Stripped)?.file
+                    try {
+                        val uploadLength = strippedFile?.length() ?: item.sizeBytes
+                        val result = client.upload(
+                            path = remotePath,
+                            mimeType = item.mimeType,
+                            length = uploadLength,
+                            openStream = {
+                                if (strippedFile != null) {
+                                    strippedFile.inputStream()
+                                } else {
+                                    applicationContext.contentResolver.openInputStream(uri)
+                                        ?: throw java.io.IOException("Datei nicht mehr lesbar: $uri")
+                                }
+                            },
+                            onProgress = { _, _ -> },
+                        )
+                        result.onSuccess { app.uploadRecordStore.markUploaded(item.dedupeKey, remotePath) }
+                        result.onFailure { transientFailure = true }
+                    } finally {
+                        strippedFile?.delete()
+                    }
                 }
             }
             done++
@@ -97,7 +108,33 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             setForeground(buildForegroundInfo(done, uris.size))
         }
 
+        if (locationStripFailures.isNotEmpty()) notifyLocationStripFailures(locationStripFailures)
+
         return if (transientFailure) Result.retry() else Result.success()
+    }
+
+    /** Warnt sichtbar, statt Uploads mit ungeprüften GPS-Daten unbemerkt verschwinden zu lassen. */
+    private fun notifyLocationStripFailures(displayNames: List<String>) {
+        val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(WARNING_CHANNEL_ID, "WebDAV-Upload-Warnungen", NotificationManager.IMPORTANCE_HIGH),
+            )
+        }
+        val text = if (displayNames.size == 1) {
+            "„${displayNames.first()}“ wurde nicht hochgeladen: Standort konnte nicht sicher entfernt werden."
+        } else {
+            "${displayNames.size} Dateien wurden nicht hochgeladen: Standort konnte nicht sicher entfernt werden."
+        }
+        val notification = NotificationCompat.Builder(applicationContext, WARNING_CHANNEL_ID)
+            .setContentTitle("Upload übersprungen")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(WARNING_NOTIFICATION_ID, notification)
     }
 
     private fun buildForegroundInfo(done: Int, total: Int): ForegroundInfo {
@@ -125,6 +162,8 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         const val UNIQUE_WORK_NAME = "galerie-uploads"
         private const val CHANNEL_ID = "webdav_upload"
         private const val NOTIFICATION_ID = 9101
+        private const val WARNING_CHANNEL_ID = "webdav_upload_warning"
+        private const val WARNING_NOTIFICATION_ID = 9102
         private const val KEY_URIS = "uris"
         private const val KEY_MODE = "mode"
         private const val MODE_SELECTED = "selected"

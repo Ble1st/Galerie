@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Erlaubt Klartext-HTTP auf OS-Ebene, weil viele selbstgehostete WebDAV-Server (z. B. der
-     eigene Server aus dem Dateimanager-Projekt) im lokalen Netz ohne TLS laufen. Die eigentliche
-     Absicherung passiert in WebDavClient/WebDavCredentialsRepository: eine http://-Adresse wird
-     nur nach ausdrücklicher Bestätigung einer Warnung gespeichert, https:// ist der Normalfall.
+     eigene Server aus dem Dateimanager-Projekt) im lokalen Netz ohne TLS laufen. Der Server-Host
+     ist rein zur Laufzeit vom Nutzer eingegeben (WebDAV-Einstellungen) und zum Build-Zeitpunkt
+     nicht bekannt – eine gezielte <domain-config> statt eines globalen base-config-Opt-ins ist
+     damit architekturell nicht möglich.
+     Sicherheitsaudit geprüft (2026-09): die eigentliche, alleinige Verteidigungslinie gegen
+     unbeabsichtigten Klartextverkehr ist deshalb NICHT diese Datei, sondern die Laufzeitprüfung
+     in WebDavClient.init – eine http://-Adresse wird nur akzeptiert, wenn
+     WebDavConfig.cleartextConfirmed nach ausdrücklicher Bestätigung einer Warnung in der UI
+     gesetzt wurde (siehe WebDavCleartextBlockedException). https:// ist der Normalfall.
      Zertifikatsprüfung läuft in jedem Fall über den System-Vertrauensspeicher (Standard-
      TrustManager von OkHttp/HttpsURLConnection) – niemals über eine eigene, alles akzeptierende
      Implementierung. -->

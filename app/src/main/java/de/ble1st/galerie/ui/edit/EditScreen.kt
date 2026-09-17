@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -134,14 +135,26 @@ private fun CropCanvas(
     cropBottom: Float,
     onCropChange: (Float, Float, Float, Float) -> Unit,
 ) {
-    val imageBitmap: ImageBitmap = remember(bitmap, rotationDegrees) {
+    val rotatedBitmap: Bitmap = remember(bitmap, rotationDegrees) {
         if (rotationDegrees == 0) {
-            bitmap.asImageBitmap()
+            bitmap
         } else {
             val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
-            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).asImageBitmap()
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
         }
     }
+    // Jede Drehung erzeugt oben eine komplette neue Bitmap-Kopie. Ohne explizites Recyceln würde
+    // schnelles mehrfaches Drehen mehrere volle Kopien gleichzeitig im Speicher halten, bis der
+    // Garbage Collector irgendwann aufräumt. DisposableEffect feuert onDispose bereits, wenn der
+    // Key (hier: die zuletzt erzeugte Bitmap) wechselt – nicht erst beim Verlassen des Bildschirms.
+    // Die Basis-Bitmap (rotationDegrees == 0, identisch mit dem Originalbitmap aus dem ViewModel)
+    // wird dabei nie recycelt, nur echte Rotationskopien.
+    DisposableEffect(rotatedBitmap) {
+        onDispose {
+            if (rotatedBitmap !== bitmap) rotatedBitmap.recycle()
+        }
+    }
+    val imageBitmap: ImageBitmap = remember(rotatedBitmap) { rotatedBitmap.asImageBitmap() }
     var activeHandle by remember { mutableStateOf(DragHandle.NONE) }
     // pointerInput() startet detectDragGestures() nur neu, wenn sich einer der Keys ändert – die
     // Zuschnitt-Werte gehören NICHT zu den Keys (sonst würde jede Änderung während des Ziehens

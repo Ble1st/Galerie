@@ -12,6 +12,16 @@ internal object WebDavXml {
         if (xml.isBlank()) return emptyList()
         val document = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
+            // XXE-Härtung: die Antwort kommt vom in den Einstellungen konfigurierten WebDAV-Server,
+            // aber ein kompromittierter oder böswilliger Server könnte sonst über eine eingebettete
+            // DOCTYPE/DTD lokale Dateien auslesen oder SSRF auslösen. Deshalb werden DOCTYPEs und
+            // externe Entities/DTDs komplett verboten.
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeature("http://xml.org/sax/features/external-general-entities", false)
+            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+            isXIncludeAware = false
+            isExpandEntityReferences = false
         }.newDocumentBuilder().parse(xml.byteInputStream())
 
         val responses = document.getElementsByTagNameNS("*", "response")

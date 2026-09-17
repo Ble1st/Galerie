@@ -14,6 +14,17 @@ internal object UploadPathBuilder {
         val month = "%02d".format(zoned.monthValue)
         val folder = remoteFolder.trim('/')
         val prefix = if (folder.isEmpty()) "" else "$folder/"
-        return "$prefix$year/$month/$displayName"
+        return "$prefix$year/$month/${sanitizeSegment(displayName)}"
+    }
+
+    /** [displayName] kommt aus `MediaStore.MediaColumns.DISPLAY_NAME` und landet hier direkt als
+     * einzelnes Pfadsegment im WebDAV-Zielpfad. Ein präparierter Name aus einem fremden
+     * Content-Provider (z. B. mit `/` oder `..`) darf kein zusätzliches Pfadsegment einschleusen –
+     * Schrägstriche werden daher ersetzt, und ein Name, der nach dem Ersetzen nur noch aus Punkten
+     * besteht (".", "..", …), würde als eigenständiges Traversal-Segment interpretiert und wird
+     * deshalb durch einen Platzhalter ersetzt. */
+    private fun sanitizeSegment(displayName: String): String {
+        val withoutSeparators = displayName.replace('/', '_').replace('\\', '_')
+        return if (withoutSeparators.isBlank() || withoutSeparators.all { it == '.' }) "datei" else withoutSeparators
     }
 }

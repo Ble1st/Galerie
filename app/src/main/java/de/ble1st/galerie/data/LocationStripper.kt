@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
+import java.io.RandomAccessFile
 
 /**
  * Entfernt GPS-Standort-Tags aus dem EXIF-Header eines Bildes, bevor es hochgeladen wird –
@@ -12,6 +13,14 @@ import java.io.File
  * (JPEG/HEIF/PNG mit EXIF-Chunk, siehe [ExifInterface]) – Videos werden bewusst nicht angefasst,
  * eine GPS-Bereinigung von Video-Metadaten bräuchte ein eigenes Remuxing und ist hier nicht im
  * Umfang.
+ *
+ * Neben den klassischen EXIF-GPS-Tags werden zusätzlich das XMP-Paket (kann z. B. von
+ * Bearbeitungs-Software wie Lightroom redundante Standortangaben unabhängig vom EXIF-GPS-IFD
+ * tragen) und das eingebettete Vorschaubild (Thumbnail) behandelt – Letzteres kann bei manchen
+ * Kameras/Editoren eine ältere, unbearbeitete Bildversion samt eigener Metadaten enthalten.
+ * Herstellerspezifische MakerNotes bleiben absichtlich unangetastet: ihr Aufbau ist proprietär
+ * und lässt sich über die Standard-EXIF-API nicht zuverlässig parsen/bereinigen, ohne den Rest
+ * der Datei zu riskieren.
  */
 object LocationStripper {
 
@@ -34,19 +43,38 @@ object LocationStripper {
         ExifInterface.TAG_GPS_DEST_BEARING_REF,
     )
 
+    /** Ergebnis eines Strip-Versuchs. [Failed] MUSS von Aufrufern als Abbruch für diese Datei
+     * behandelt werden – niemals als Signal, ersatzweise das unveränderte Original hochzuladen
+     * (siehe [UploadWorker]), sonst könnten unbemerkt GPS-Daten übertragen werden. */
+    sealed interface StripOutcome {
+        data class Stripped(val file: File) : StripOutcome
+
+        /** Kein EXIF-fähiges Bildformat (z. B. Video) – hier gibt es keine GPS-Tags zu entfernen,
+         * der Aufrufer darf das Original unverändert verwenden. */
+        data object NotApplicable : StripOutcome
+
+        /** Bereinigung fehlgeschlagen (z. B. Lese-/Schreibfehler oder defektes EXIF) – der
+         * Aufrufer darf diese Datei NICHT hochladen. */
+        data object Failed : StripOutcome
+    }
+
     /**
-     * Kopiert [source] in eine neue Datei unter [cacheDir] und entfernt dabei alle GPS-Tags.
-     * `null`, wenn [mimeType] kein Bildformat ist oder die Datei nicht gelesen/geschrieben werden
-     * konnte – der Aufrufer soll dann auf den unveränderten Original-Stream zurückfallen statt den
-     * Upload ganz abzubrechen. Die zurückgegebene Datei muss der Aufrufer selbst löschen.
+     * Kopiert [source] in eine neue Datei unter [cacheDir] und entfernt dabei alle GPS-Tags,
+     * das XMP-Paket und ein eventuell vorhandenes Thumbnail. Die zurückgegebene Datei muss der
+     * Aufrufer selbst löschen.
      */
-    fun stripToTempFile(context: Context, source: Uri, mimeType: String, cacheDir: File): File? {
-        if (!mimeType.startsWith("image/")) return null
+    fun stripToTempFile(context: Context, source: Uri, mimeType: String, cacheDir: File): StripOutcome {
+        if (!mimeType.startsWith("image/")) return StripOutcome.NotApplicable
         val temp = File(cacheDir, "upload-strip-${System.nanoTime()}.tmp")
         return try {
-            context.contentResolver.openInputStream(source)?.use { input ->
+            val copied = context.contentResolver.openInputStream(source)?.use { input ->
                 temp.outputStream().use { output -> input.copyTo(output) }
-            } ?: return null
+                true
+            } ?: false
+            if (!copied) {
+                temp.delete()
+                return StripOutcome.Failed
+            }
 
             val exif = ExifInterface(temp.absolutePath)
             var changed = false
@@ -56,11 +84,36 @@ object LocationStripper {
                     changed = true
                 }
             }
+            // XMP ist ein vom klassischen EXIF-GPS-IFD unabhängiger Metadaten-Block und kann
+            // redundante Standortangaben enthalten, die vom reinen GPS-Tag-Löschen oben nicht
+            // erfasst würden.
+            if (exif.getAttribute(ExifInterface.TAG_XMP) != null) {
+                exif.setAttribute(ExifInterface.TAG_XMP, null)
+                changed = true
+            }
             if (changed) exif.saveAttributes()
-            temp
+
+            // Nach saveAttributes() neu einlesen: das Umschreiben des EXIF-Headers kann die
+            // Byte-Position eines eingebetteten Thumbnails in der Datei verschieben.
+            val exifForThumbnail = if (changed) ExifInterface(temp.absolutePath) else exif
+            if (exifForThumbnail.hasThumbnail()) {
+                val range = exifForThumbnail.thumbnailRange
+                // androidx.exifinterface bietet keine API, um das Thumbnail sauber aus der Datei
+                // zu entfernen oder GPS-frei neu zu erzeugen. Im Zweifel werden die Bilddaten des
+                // Thumbnails stattdessen genullt: die Byte-Position/-Länge bleibt gleich (keine
+                // Verschiebung nachfolgender Segmente), es lässt sich danach aber kein
+                // (potenziell metadatenbehaftetes) Vorschaubild mehr daraus dekodieren.
+                if (range != null && range.size == 2 && range[1] > 0) {
+                    RandomAccessFile(temp, "rw").use { raf ->
+                        raf.seek(range[0])
+                        raf.write(ByteArray(range[1].toInt()))
+                    }
+                }
+            }
+            StripOutcome.Stripped(temp)
         } catch (e: Exception) {
             temp.delete()
-            null
+            StripOutcome.Failed
         }
     }
 }
