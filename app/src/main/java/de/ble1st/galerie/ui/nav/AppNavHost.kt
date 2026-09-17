@@ -1,8 +1,6 @@
 package de.ble1st.galerie.ui.nav
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -17,7 +15,7 @@ import de.ble1st.galerie.ui.remote.RemoteScreen
 import de.ble1st.galerie.ui.remote.RemoteViewModel
 import de.ble1st.galerie.ui.settings.WebDavSettingsScreen
 import de.ble1st.galerie.ui.settings.WebDavSettingsViewModel
-import de.ble1st.galerie.ui.viewer.MediaViewerScreen
+import de.ble1st.galerie.ui.viewer.MediaViewerRoute
 
 private object Routes {
     const val GALLERY = "gallery"
@@ -49,9 +47,8 @@ fun AppNavHost() {
             arguments = listOf(navArgument("id") { type = NavType.LongType }),
         ) { entry ->
             val id = entry.arguments?.getLong("id") ?: 0L
-            val galleryState by galleryViewModel.uiState.collectAsState()
-            MediaViewerScreen(
-                items = galleryState.items,
+            MediaViewerRoute(
+                galleryViewModel = galleryViewModel,
                 startId = id,
                 onBack = { navController.popBackStack() },
                 onEdit = { item -> navController.navigate("edit/${item.id}") },
@@ -62,12 +59,8 @@ fun AppNavHost() {
             arguments = listOf(navArgument("id") { type = NavType.LongType }),
         ) { entry ->
             val id = entry.arguments?.getLong("id") ?: 0L
-            val galleryState by galleryViewModel.uiState.collectAsState()
-            val item = galleryState.items.firstOrNull { it.id == id }
             val editViewModel: EditViewModel = viewModel()
-            if (item != null) {
-                EditScreen(viewModel = editViewModel, item = item, onBack = { navController.popBackStack() })
-            }
+            EditScreen(viewModel = editViewModel, itemId = id, onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
             val viewModel: WebDavSettingsViewModel = viewModel()

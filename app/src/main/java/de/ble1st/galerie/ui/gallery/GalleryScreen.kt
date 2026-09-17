@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,9 +50,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import de.ble1st.galerie.R
 import de.ble1st.galerie.data.MediaItem
+import de.ble1st.galerie.ui.rememberTrashLauncher
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -69,17 +73,31 @@ fun GalleryScreen(
         viewModel.onPermissionState(MediaPermissions.stateFrom(Build.VERSION.SDK_INT, granted))
     }
 
-    LaunchedEffect(Unit) {
+    fun currentPermissionState(): MediaPermissionState {
         val granted = permissions.associateWith {
             ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
         }
-        val current = MediaPermissions.stateFrom(Build.VERSION.SDK_INT, granted)
+        return MediaPermissions.stateFrom(Build.VERSION.SDK_INT, granted)
+    }
+
+    LaunchedEffect(Unit) {
+        val current = currentPermissionState()
         if (current == MediaPermissionState.DENIED) {
             launcher.launch(permissions)
         } else {
             viewModel.onPermissionState(current)
         }
     }
+
+    // Rechte oder die Teilauswahl können außerhalb der App geändert worden sein (Systemeinstellungen);
+    // das meldet kein ContentObserver. Der erste Resume wird vom LaunchedEffect oben abgedeckt.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (viewModel.uiState.value.permissionState != MediaPermissionState.UNKNOWN) {
+            viewModel.onPermissionState(currentPermissionState())
+        }
+    }
+
+    val trash = rememberTrashLauncher(onTrashed = viewModel::onSelectionTrashed)
 
     BackHandler(enabled = state.selection.isNotEmpty()) { viewModel.clearSelection() }
 
@@ -94,6 +112,11 @@ fun GalleryScreen(
                         }
                     },
                     actions = {
+                        if (trash != null) {
+                            IconButton(onClick = { trash(state.selectedItems.map { it.uri }) }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "In den Papierkorb")
+                            }
+                        }
                         IconButton(onClick = viewModel::uploadSelection, enabled = state.webdavConfigured) {
                             Icon(Icons.Filled.CloudUpload, contentDescription = "Hochladen")
                         }

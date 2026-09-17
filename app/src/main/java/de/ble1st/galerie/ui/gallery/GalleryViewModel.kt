@@ -1,12 +1,19 @@
 package de.ble1st.galerie.ui.gallery
 
 import android.app.Application
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import de.ble1st.galerie.GalerieApp
 import de.ble1st.galerie.data.MediaItem
 import de.ble1st.galerie.data.UploadWorker
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +25,8 @@ enum class MediaPermissionState { UNKNOWN, DENIED, PARTIAL, FULL }
 data class GalleryUiState(
     val permissionState: MediaPermissionState = MediaPermissionState.UNKNOWN,
     val items: List<MediaItem> = emptyList(),
+    /** true, sobald die Liste mindestens einmal aus dem MediaStore geladen wurde. */
+    val loaded: Boolean = false,
     val selection: Set<Long> = emptySet(),
     val uploadedKeys: Set<String> = emptySet(),
     val webdavConfigured: Boolean = false,
@@ -32,7 +41,21 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(GalleryUiState())
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
+    // Kamera-Apps und andere Galerien schreiben oft mehrere Änderungen kurz hintereinander –
+    // deshalb gebündelt nachladen statt pro Benachrichtigung.
+    private val mediaObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            if (_uiState.value.loaded) loadMedia(debounceMillis = RELOAD_DEBOUNCE_MILLIS)
+        }
+    }
+
     init {
+        val resolver = app.contentResolver
+        resolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, mediaObserver)
+        resolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, mediaObserver)
+
         viewModelScope.launch {
             app.uploadRecordStore.uploadedKeys.collect { keys ->
                 _uiState.update { it.copy(uploadedKeys = keys) }
@@ -65,10 +88,20 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun loadMedia() {
-        viewModelScope.launch {
+    /** Für Bildschirme, die ohne vorherige Galerie-Ansicht wiederhergestellt werden (Prozess-Tod). */
+    fun ensureLoaded() {
+        if (!_uiState.value.loaded && loadJob?.isActive != true) loadMedia()
+    }
+
+    fun loadMedia(debounceMillis: Long = 0) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            if (debounceMillis > 0) delay(debounceMillis)
             val items = app.mediaRepository.loadAll()
-            _uiState.update { it.copy(items = items) }
+            val ids = items.mapTo(HashSet()) { it.id }
+            _uiState.update { state ->
+                state.copy(items = items, loaded = true, selection = state.selection.filterTo(HashSet()) { it in ids })
+            }
         }
     }
 
@@ -84,6 +117,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(selection = emptySet()) }
     }
 
+    fun onSelectionTrashed() {
+        clearSelection()
+        loadMedia()
+    }
+
     fun uploadSelection() {
         val uris = _uiState.value.selectedItems.map { it.uri }
         if (uris.isEmpty()) return
@@ -93,5 +131,13 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     fun uploadAll() {
         UploadWorker.enqueueAll(app)
+    }
+
+    override fun onCleared() {
+        app.contentResolver.unregisterContentObserver(mediaObserver)
+    }
+
+    private companion object {
+        const val RELOAD_DEBOUNCE_MILLIS = 500L
     }
 }

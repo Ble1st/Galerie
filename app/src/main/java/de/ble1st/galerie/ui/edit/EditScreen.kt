@@ -2,6 +2,7 @@ package de.ble1st.galerie.ui.edit
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,19 +48,27 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import de.ble1st.galerie.data.MediaItem
 
 private enum class DragHandle { TOP_LEFT, BOTTOM_RIGHT, NONE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditScreen(viewModel: EditViewModel, item: MediaItem, onBack: () -> Unit) {
-    LaunchedEffect(item.id) { viewModel.load(item) }
+fun EditScreen(viewModel: EditViewModel, itemId: Long, onBack: () -> Unit) {
+    LaunchedEffect(itemId) { viewModel.load(itemId) }
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(state.saved) {
         if (state.saved) {
+            if (state.savedSampleSize > 1) {
+                Toast.makeText(
+                    context,
+                    "Zu wenig Arbeitsspeicher – Kopie mit 1/${state.savedSampleSize} der Kantenlänge gespeichert",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
             viewModel.consumeSaved()
             onBack()
         }
