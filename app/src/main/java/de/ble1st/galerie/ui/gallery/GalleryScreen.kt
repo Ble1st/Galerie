@@ -56,6 +56,17 @@ import coil3.compose.AsyncImage
 import de.ble1st.galerie.R
 import de.ble1st.galerie.data.MediaItem
 import de.ble1st.galerie.ui.rememberTrashLauncher
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -68,6 +79,7 @@ fun GalleryScreen(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val permissions = remember { MediaPermissions.requiredPermissions(Build.VERSION.SDK_INT) }
+    var showShareSheet by remember { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         viewModel.onPermissionState(MediaPermissions.stateFrom(Build.VERSION.SDK_INT, granted))
@@ -101,6 +113,10 @@ fun GalleryScreen(
 
     BackHandler(enabled = state.selection.isNotEmpty()) { viewModel.clearSelection() }
 
+    if (showShareSheet && state.selectedItems.isNotEmpty()) {
+        ShareBottomSheet(items = state.selectedItems, onDismiss = { showShareSheet = false })
+    }
+
     Scaffold(
         topBar = {
             if (state.selection.isNotEmpty()) {
@@ -112,6 +128,9 @@ fun GalleryScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showShareSheet = true }) {
+                            Icon(Icons.Filled.Share, contentDescription = "Teilen")
+                        }
                         if (trash != null) {
                             IconButton(onClick = { trash(state.selectedItems.map { it.uri }) }) {
                                 Icon(Icons.Filled.Delete, contentDescription = "In den Papierkorb")
@@ -162,8 +181,23 @@ fun GalleryScreen(
                     if (state.permissionState == MediaPermissionState.PARTIAL) {
                         PartialAccessBanner { launcher.launch(permissions) }
                     }
+                    
+                    Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        FilterChip(
+                            selected = state.showOnlyVideos,
+                            onClick = viewModel::toggleOnlyVideos,
+                            label = { Text("Nur Videos") }
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        FilterChip(
+                            selected = state.showNotBackedUp,
+                            onClick = viewModel::toggleNotBackedUp,
+                            label = { Text("Nicht hochgeladen") }
+                        )
+                    }
+
                     MediaGrid(
-                        items = state.items,
+                        items = state.filteredItems,
                         selection = state.selection,
                         uploadedKeys = state.uploadedKeys,
                         onToggleSelect = viewModel::toggleSelection,

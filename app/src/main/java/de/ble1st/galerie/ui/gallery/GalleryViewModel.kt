@@ -32,8 +32,14 @@ data class GalleryUiState(
     val webdavConfigured: Boolean = false,
     /** done/total, solange ein Upload-Batch läuft; null wenn keiner aktiv ist. */
     val uploadProgress: Pair<Int, Int>? = null,
+    val showOnlyVideos: Boolean = false,
+    val showNotBackedUp: Boolean = false,
 ) {
     val selectedItems: List<MediaItem> get() = items.filter { it.id in selection }
+    val filteredItems: List<MediaItem> get() = items.filter { item ->
+        (!showOnlyVideos || item.isVideo) &&
+        (!showNotBackedUp || item.dedupeKey !in uploadedKeys)
+    }
 }
 
 class GalleryViewModel(application: Application) : AndroidViewModel(application) {
@@ -115,6 +121,14 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearSelection() {
         _uiState.update { it.copy(selection = emptySet()) }
+    }
+
+    fun toggleOnlyVideos() {
+        _uiState.update { it.copy(showOnlyVideos = !it.showOnlyVideos) }
+    }
+
+    fun toggleNotBackedUp() {
+        _uiState.update { it.copy(showNotBackedUp = !it.showNotBackedUp) }
     }
 
     fun onSelectionTrashed() {

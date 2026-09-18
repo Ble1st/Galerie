@@ -1,6 +1,12 @@
 package de.ble1st.galerie.ui.viewer
 
 import android.widget.MediaController
+import androidx.compose.material.icons.filled.Share
+import de.ble1st.galerie.ui.gallery.ShareBottomSheet
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+
 import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -139,6 +145,7 @@ private fun CenteredMessage(onBack: () -> Unit, content: @Composable () -> Unit)
     }
 }
 
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaViewerScreen(
@@ -152,6 +159,8 @@ fun MediaViewerScreen(
     val initialIndex = remember { items.indexOfFirst { it.id == currentId }.coerceAtLeast(0) }
     val pagerState = rememberPagerState(initialPage = initialIndex) { items.size }
     val latestCurrentId by rememberUpdatedState(currentId)
+    var showShareSheet by remember { mutableStateOf(false) }
+    var showExifSheet by remember { mutableStateOf(false) }
 
     // Ändert sich die Liste (neues Foto, gelöschtes Element), bleibt das angezeigte Element stehen.
     // Ist es verschwunden, zeigt der Pager an derselben Position das nächste Element.
@@ -169,12 +178,22 @@ fun MediaViewerScreen(
 
     val current = items.getOrNull(pagerState.currentPage)
 
+    if (showShareSheet && current != null) {
+        ShareBottomSheet(items = listOf(current), onDismiss = { showShareSheet = false })
+    }
+    if (showExifSheet && current != null) {
+        ExifBottomSheet(item = current, onDismiss = { showExifSheet = false })
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(current?.displayName.orEmpty(), maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
                 actions = {
+                    if (current != null) {
+                        IconButton(onClick = { showShareSheet = true }) { Icon(Icons.Filled.Share, contentDescription = "Teilen") }
+                    }
                     if (current != null && !current.isVideo) {
                         IconButton(onClick = { onEdit(current) }) { Icon(Icons.Filled.Edit, contentDescription = "Bearbeiten") }
                     }
@@ -198,15 +217,30 @@ fun MediaViewerScreen(
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) { page ->
             val item = items[page]
-            if (item.isVideo) VideoPage(item, isActive = page == pagerState.settledPage) else ZoomableImagePage(item)
+            if (item.isVideo) {
+                VideoPage(
+                    item = item,
+                    isActive = page == pagerState.settledPage,
+                    onSwipeDown = onBack,
+                    onSwipeUp = { showExifSheet = true }
+                )
+            } else {
+                ZoomableImagePage(
+                    item = item,
+                    onSwipeDown = onBack,
+                    onSwipeUp = { showExifSheet = true }
+                )
+            }
         }
     }
 }
 
+
 @Composable
-private fun ZoomableImagePage(item: MediaItem) {
+private fun ZoomableImagePage(item: MediaItem, onSwipeDown: () -> Unit, onSwipeUp: () -> Unit) {
     var scale by remember(item.id) { mutableStateOf(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
+    var swipeOffsetY by remember(item.id) { mutableStateOf(0f) }
 
     Box(
         modifier = Modifier
@@ -214,8 +248,28 @@ private fun ZoomableImagePage(item: MediaItem) {
             .background(Color.Black)
             .pointerInput(item.id) {
                 detectTransformGestures { _, pan, zoom, _ ->
-                    scale = (scale * zoom).coerceIn(1f, 8f)
-                    offset += pan
+                    val newScale = (scale * zoom).coerceIn(1f, 8f)
+                    scale = newScale
+                    if (scale == 1f) {
+                        swipeOffsetY += pan.y
+                    } else {
+                        offset += pan
+                        swipeOffsetY = 0f
+                    }
+                }
+            }
+            .pointerInput(item.id) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                    } while (event.changes.any { it.pressed })
+                    if (swipeOffsetY > 300f) {
+                        onSwipeDown()
+                    } else if (swipeOffsetY < -300f) {
+                        onSwipeUp()
+                    }
+                    swipeOffsetY = 0f
                 }
             }
             .pointerInput(item.id) {
@@ -229,18 +283,25 @@ private fun ZoomableImagePage(item: MediaItem) {
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
+                .graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offset.x,
+                    translationY = if (scale == 1f) swipeOffsetY else offset.y
+                ),
         )
     }
 }
 
+
 /** Spielt nur ab, solange die Seite die sichtbare Pager-Seite ist; vorgeladene Nachbarseiten
  * und die App im Hintergrund bleiben pausiert. */
 @Composable
-private fun VideoPage(item: MediaItem, isActive: Boolean) {
+private fun VideoPage(item: MediaItem, isActive: Boolean, onSwipeDown: () -> Unit, onSwipeUp: () -> Unit) {
     val videoViewHolder = remember(item.id) { arrayOfNulls<VideoView>(1) }
     val active by rememberUpdatedState(isActive)
     var prepared by remember(item.id) { mutableStateOf(false) }
+    var swipeOffsetY by remember(item.id) { mutableStateOf(0f) }
 
     DisposableEffect(item.id) {
         onDispose { videoViewHolder[0]?.stopPlayback() }
@@ -254,9 +315,24 @@ private fun VideoPage(item: MediaItem, isActive: Boolean) {
         videoViewHolder[0]?.let { if (it.isPlaying) it.pause() }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(item.id) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (swipeOffsetY > 300f) onSwipeDown()
+                        else if (swipeOffsetY < -300f) onSwipeUp()
+                        swipeOffsetY = 0f
+                    }
+                ) { _, dragAmount ->
+                    swipeOffsetY += dragAmount
+                }
+            }
+    ) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer(translationY = swipeOffsetY),
             factory = { context ->
                 VideoView(context).apply {
                     videoViewHolder[0] = this
