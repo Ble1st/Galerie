@@ -3,6 +3,7 @@ package de.ble1st.galerie.ui.settings
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.ble1st.galerie.R
 import de.ble1st.galerie.GalerieApp
 import de.ble1st.galerie.data.WebDavClient
 import de.ble1st.galerie.data.WebDavConfig
@@ -75,7 +76,10 @@ class WebDavSettingsViewModel(application: Application) : AndroidViewModel(appli
             _uiState.update {
                 it.copy(
                     testing = false,
-                    testResult = result.fold({ "Verbindung erfolgreich." }, { error -> "Fehler: ${error.message}" }),
+                    testResult = result.fold(
+                        { getApplication<Application>().getString(R.string.settings_test_success) },
+                        { error -> getApplication<Application>().getString(R.string.error_prefix, error.message ?: getApplication<Application>().getString(R.string.error_unknown)) },
+                    ),
                 )
             }
         }

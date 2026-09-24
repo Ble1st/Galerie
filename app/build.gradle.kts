@@ -7,8 +7,10 @@ plugins {
 
 // Release-Signing wird NICHT im Repo abgelegt. Die Werte kommen wahlweise aus
 // Umgebungsvariablen oder aus einer lokalen, nicht versionierten keystore.properties-Datei
-// neben diesem build.gradle.kts. Fehlen sie, fällt der Release-Build auf die Debug-Signatur
-// zurück, damit `assembleRelease` auch ohne Secrets lokal lauffähig bleibt.
+// neben diesem build.gradle.kts. Fehlen sie, bricht jeder Release-Build ab (siehe
+// verifyReleaseSigning unten) – früher wurde still mit dem Debug-Key signiert, und ein so
+// signiertes APK ließe sich später weder sauber updaten noch von einer echten Version unterscheiden.
+// Debug-Builds laufen weiterhin ohne Secrets.
 val keystorePropertiesFile = rootProject.file("app/keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
@@ -64,10 +66,8 @@ android {
             optimization {
                 enable = true
             }
-            signingConfig = if (hasReleaseSigningSecrets) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (hasReleaseSigningSecrets) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -77,6 +77,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // Für BuildConfig.DEBUG: FLAG_SECURE gilt nur in Release-Builds (siehe MainActivity).
+        buildConfig = true
     }
     packaging {
         resources {
@@ -84,6 +86,26 @@ android {
         }
     }
 }
+
+// Bricht Release-Builds ohne Signing-Secrets ab, statt still auf die Debug-Signatur zurückzufallen.
+// Als Task statt als Fehler zur Konfigurationszeit, damit assembleDebug/Tests ohne Secrets laufen.
+val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+    group = "verification"
+    description = "Prüft, dass die Release-Signing-Secrets gesetzt sind."
+    // Als lokale Kopie erfassen: der doLast-Block darf für den Configuration-Cache keine
+    // Referenz auf das Build-Skript selbst halten.
+    val signingAvailable = hasReleaseSigningSecrets
+    doLast {
+        if (!signingAvailable) {
+            throw GradleException(
+                "Release-Build ohne Signing-Secrets: GALERIE_KEYSTORE_PATH, GALERIE_KEYSTORE_PASSWORD, " +
+                    "GALERIE_KEY_ALIAS und GALERIE_KEY_PASSWORD als Umgebungsvariablen oder in " +
+                    "app/keystore.properties setzen."
+            )
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyReleaseSigning) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

@@ -1,5 +1,13 @@
 package de.ble1st.galerie.ui.settings
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.galerie.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +32,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +45,7 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebDavSettingsScreen(viewModel: WebDavSettingsViewModel, onBack: () -> Unit) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var passwordVisible by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -54,23 +61,19 @@ fun WebDavSettingsScreen(viewModel: WebDavSettingsViewModel, onBack: () -> Unit)
         AlertDialog(
             onDismissRequest = { pendingAction = null },
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-            title = { Text("Unverschlüsselte Verbindung") },
+            title = { Text(stringResource(R.string.settings_cleartext_title)) },
             text = {
-                Text(
-                    "Diese Adresse beginnt mit http:// statt https:// – Benutzername und Passwort " +
-                        "würden unverschlüsselt übers Netz gehen. Das ist nur für einen selbstgehosteten " +
-                        "Server im eigenen, vertrauenswürdigen WLAN vertretbar. Trotzdem fortfahren?",
-                )
+                Text(stringResource(R.string.settings_cleartext_body))
             },
             confirmButton = {
                 Button(onClick = {
                     viewModel.confirmCleartext()
                     pendingAction = null
                     action()
-                }) { Text("Verstanden, fortfahren") }
+                }) { Text(stringResource(R.string.settings_cleartext_confirm)) }
             },
             dismissButton = {
-                OutlinedButton(onClick = { pendingAction = null }) { Text("Abbrechen") }
+                OutlinedButton(onClick = { pendingAction = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -78,20 +81,23 @@ fun WebDavSettingsScreen(viewModel: WebDavSettingsViewModel, onBack: () -> Unit)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("WebDAV-Einstellungen") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } },
             )
         },
     ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                // Formular auf breiten Fenstern nicht über die volle Breite ziehen.
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 640.dp)
+                .padding(16.dp),
         ) {
             Text(
-                "Zugangsdaten werden nur auf diesem Gerät gespeichert; das Passwort liegt " +
-                    "verschlüsselt über den Android-Keystore ab, niemals im Klartext.",
+                stringResource(R.string.settings_intro),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
@@ -99,21 +105,21 @@ fun WebDavSettingsScreen(viewModel: WebDavSettingsViewModel, onBack: () -> Unit)
             OutlinedTextField(
                 value = state.serverUrl,
                 onValueChange = viewModel::updateServerUrl,
-                label = { Text("Server-Adresse (https://...)") },
+                label = { Text(stringResource(R.string.settings_server_url)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = state.username,
                 onValueChange = viewModel::updateUsername,
-                label = { Text("Benutzername") },
+                label = { Text(stringResource(R.string.settings_username)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
             OutlinedTextField(
                 value = state.password,
                 onValueChange = viewModel::updatePassword,
-                label = { Text("Passwort") },
+                label = { Text(stringResource(R.string.settings_password)) },
                 singleLine = true,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -121,7 +127,7 @@ fun WebDavSettingsScreen(viewModel: WebDavSettingsViewModel, onBack: () -> Unit)
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
                             if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (passwordVisible) "Passwort verbergen" else "Passwort anzeigen",
+                            contentDescription = stringResource(if (passwordVisible) R.string.settings_password_hide else R.string.settings_password_show),
                         )
                     }
                 },
@@ -130,34 +136,43 @@ fun WebDavSettingsScreen(viewModel: WebDavSettingsViewModel, onBack: () -> Unit)
             OutlinedTextField(
                 value = state.remoteFolder,
                 onValueChange = viewModel::updateRemoteFolder,
-                label = { Text("Zielordner auf dem Server") },
+                label = { Text(stringResource(R.string.settings_remote_folder)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
 
+            // Ganze Zeile schaltbar (größere Trefferfläche, TalkBack liest Titel + Zustand zusammen).
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 20.dp)
+                    .toggleable(
+                        value = state.stripLocationOnUpload,
+                        role = Role.Switch,
+                        onValueChange = viewModel::updateStripLocation,
+                    ),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.padding(end = 12.dp)) {
-                    Text("Standort vor Upload entfernen", style = MaterialTheme.typography.bodyMedium)
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(R.string.settings_strip_location_title), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Entfernt GPS-Tags aus dem EXIF-Header von Fotos, bevor sie hochgeladen werden.",
+                        stringResource(R.string.settings_strip_location_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = state.stripLocationOnUpload, onCheckedChange = viewModel::updateStripLocation)
+                Switch(checked = state.stripLocationOnUpload, onCheckedChange = null)
             }
 
             Row(modifier = Modifier.padding(top = 20.dp)) {
                 OutlinedButton(onClick = { withCleartextGuard(viewModel::testConnection) }, enabled = !state.testing) {
-                    Text(if (state.testing) "Teste…" else "Verbindung testen")
+                    Text(stringResource(if (state.testing) R.string.settings_testing else R.string.settings_test))
                 }
                 Button(
                     onClick = { withCleartextGuard(viewModel::save) },
                     modifier = Modifier.padding(start = 12.dp),
-                ) { Text("Speichern") }
+                ) { Text(stringResource(R.string.settings_save)) }
             }
 
             state.testResult?.let {
@@ -165,7 +180,7 @@ fun WebDavSettingsScreen(viewModel: WebDavSettingsViewModel, onBack: () -> Unit)
             }
             if (state.saved) {
                 Text(
-                    "Gespeichert.",
+                    stringResource(R.string.settings_saved),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 8.dp),
                 )

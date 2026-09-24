@@ -1,4 +1,121 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Galerie</string>
+
+    <!-- Allgemein -->
+    <string name="action_back">Zurück</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_share">Teilen</string>
+    <string name="action_edit">Bearbeiten</string>
+    <string name="action_trash">In den Papierkorb</string>
+    <string name="action_upload">Hochladen</string>
+    <string name="action_settings">Einstellungen</string>
+    <string name="error_prefix">Fehler: %1$s</string>
+    <string name="error_unknown">Unbekannter Fehler</string>
+
+    <!-- Galerie -->
+    <plurals name="gallery_selected_count">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <string name="gallery_selection_close">Auswahl beenden</string>
+    <string name="gallery_open_remote">Cloud-Ansicht</string>
+    <string name="gallery_upload_all">Alle hochladen</string>
+    <string name="gallery_upload_progress">Lade hoch: %1$d / %2$d</string>
+    <string name="gallery_filter_videos">Nur Videos</string>
+    <string name="gallery_filter_not_uploaded">Nicht hochgeladen</string>
+    <string name="gallery_permission_title">Zugriff auf Fotos und Videos nötig</string>
+    <string name="gallery_permission_body">Ohne diese Berechtigung kann die Galerie keine Medien anzeigen.</string>
+    <string name="gallery_permission_grant">Zugriff erlauben</string>
+    <string name="gallery_partial_access">Nur ausgewählte Fotos sichtbar</string>
+    <string name="gallery_partial_select_more">Mehr auswählen</string>
+    <string name="gallery_empty">Keine Fotos oder Videos gefunden.</string>
+    <string name="gallery_badge_video">Video</string>
+    <string name="gallery_badge_uploaded">Hochgeladen</string>
+    <string name="gallery_item_selected">ausgewählt</string>
+    <string name="gallery_item_open">Öffnen</string>
+    <string name="gallery_item_select">Auswählen</string>
+
+    <!-- Teilen -->
+    <plurals name="share_title">
+        <item quantity="one">%1$d Element teilen</item>
+        <item quantity="other">%1$d Elemente teilen</item>
+    </plurals>
+    <string name="share_strip_location">GPS-/Standortdaten vor dem Teilen entfernen</string>
+    <string name="share_preparing">Wird vorbereitet…</string>
+    <string name="share_strip_failed">Standortdaten konnten nicht entfernt werden – Teilen abgebrochen.</string>
+
+    <!-- Betrachter -->
+    <string name="viewer_item_missing">Element ist nicht mehr vorhanden</string>
+
+    <!-- EXIF -->
+    <string name="exif_title">EXIF-Metadaten</string>
+    <string name="exif_loading">Wird geladen…</string>
+    <string name="exif_not_applicable">Für Videos und andere Nicht-Bilddateien gibt es keine EXIF-Daten.</string>
+    <string name="exif_unreadable">Datei konnte nicht gelesen werden.</string>
+    <string name="exif_error">EXIF-Daten konnten nicht gelesen werden: %1$s</string>
+    <string name="exif_unknown">unbekannt</string>
+    <string name="exif_date">Aufnahmedatum</string>
+    <string name="exif_camera">Kamera</string>
+    <string name="exif_resolution">Auflösung</string>
+    <string name="exif_focal_length">Brennweite</string>
+    <string name="exif_iso">ISO</string>
+    <string name="exif_aperture">Blende</string>
+    <string name="exif_exposure">Belichtungszeit</string>
+
+    <!-- Remote -->
+    <string name="remote_not_configured">Noch kein WebDAV-Server eingerichtet.</string>
+    <string name="remote_open_settings">Einstellungen öffnen</string>
+    <string name="remote_empty">Dieser Ordner ist leer.</string>
+    <string name="remote_folder">Ordner</string>
+    <string name="remote_file">Datei</string>
+
+    <!-- WebDAV-Einstellungen -->
+    <string name="settings_title">WebDAV-Einstellungen</string>
+    <string name="settings_intro">Zugangsdaten werden nur auf diesem Gerät gespeichert; das Passwort liegt verschlüsselt über den Android-Keystore ab, niemals im Klartext.</string>
+    <string name="settings_server_url">Server-Adresse (https://…)</string>
+    <string name="settings_username">Benutzername</string>
+    <string name="settings_password">Passwort</string>
+    <string name="settings_password_show">Passwort anzeigen</string>
+    <string name="settings_password_hide">Passwort verbergen</string>
+    <string name="settings_remote_folder">Zielordner auf dem Server</string>
+    <string name="settings_strip_location_title">Standort vor Upload entfernen</string>
+    <string name="settings_strip_location_body">Entfernt GPS-Tags aus dem EXIF-Header von Fotos, bevor sie hochgeladen werden.</string>
+    <string name="settings_test">Verbindung testen</string>
+    <string name="settings_testing">Teste…</string>
+    <string name="settings_save">Speichern</string>
+    <string name="settings_saved">Gespeichert.</string>
+    <string name="settings_test_success">Verbindung erfolgreich.</string>
+    <string name="settings_cleartext_title">Unverschlüsselte Verbindung</string>
+    <string name="settings_cleartext_body">Diese Adresse beginnt mit http:// statt https:// – Benutzername und Passwort würden unverschlüsselt übers Netz gehen. Das ist nur für einen selbstgehosteten Server im eigenen, vertrauenswürdigen WLAN vertretbar. Trotzdem fortfahren?</string>
+    <string name="settings_cleartext_confirm">Verstanden, fortfahren</string>
+
+    <!-- Bearbeiten -->
+    <string name="edit_title">Bearbeiten</string>
+    <string name="edit_rotate_left">Nach links drehen</string>
+    <string name="edit_rotate_right">Nach rechts drehen</string>
+    <string name="edit_reset_crop">Zuschnitt zurücksetzen</string>
+    <string name="edit_save_copy">Als Kopie speichern</string>
+    <string name="edit_saving">Speichert…</string>
+    <string name="edit_requires_q">Bearbeiten erfordert Android 10 oder neuer.</string>
+    <string name="edit_load_failed">Bild konnte nicht geladen werden</string>
+    <string name="edit_item_missing">Bild ist nicht mehr vorhanden</string>
+    <string name="edit_save_failed">Speichern fehlgeschlagen</string>
+    <string name="edit_saved_downscaled">Zu wenig Arbeitsspeicher – Kopie mit 1/%1$d der Kantenlänge gespeichert</string>
+    <string name="edit_image_description">Zu bearbeitendes Bild</string>
+
+    <!-- Papierkorb -->
+    <string name="trash_failed">Löschen nicht möglich: %1$s</string>
+
+    <!-- Upload-Benachrichtigungen -->
+    <string name="upload_channel_warnings">WebDAV-Upload-Warnungen</string>
+    <string name="upload_channel_progress">WebDAV-Upload</string>
+    <string name="upload_skipped_title">Upload übersprungen</string>
+    <string name="upload_progress_title">Fotos werden hochgeladen</string>
+    <string name="upload_progress_text">%1$d von %2$d</string>
+    <string name="upload_skipped_single">„%1$s“ wurde nicht hochgeladen: Standort konnte nicht sicher entfernt werden.</string>
+    <plurals name="upload_skipped_multiple">
+        <item quantity="one">%1$d Datei wurde nicht hochgeladen: Standort konnte nicht sicher entfernt werden.</item>
+        <item quantity="other">%1$d Dateien wurden nicht hochgeladen: Standort konnte nicht sicher entfernt werden.</item>
+    </plurals>
 </resources>

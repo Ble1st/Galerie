@@ -1,5 +1,14 @@
 package de.ble1st.galerie.ui.remote
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.galerie.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +33,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +42,7 @@ import de.ble1st.galerie.data.WebDavEntry
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RemoteScreen(viewModel: RemoteViewModel, onBack: () -> Unit, onOpenSettings: () -> Unit) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     BackHandler { if (!viewModel.navigateUp()) onBack() }
 
@@ -45,27 +52,31 @@ fun RemoteScreen(viewModel: RemoteViewModel, onBack: () -> Unit, onOpenSettings:
                 title = { Text(state.path.ifBlank { "/" }, maxLines = 1) },
                 navigationIcon = {
                     IconButton(onClick = { if (!viewModel.navigateUp()) onBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
             )
         },
     ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+        // Auf breiten Fenstern eine lesbare Spalte statt Zeilen über die volle Breite.
+        Box(
+            modifier = Modifier.padding(padding).fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 720.dp),
+        ) {
             when {
                 !state.configured -> Column(
                     modifier = Modifier.fillMaxSize().padding(32.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("Noch kein WebDAV-Server eingerichtet.", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.remote_not_configured), style = MaterialTheme.typography.titleMedium)
                     Button(onClick = onOpenSettings, modifier = Modifier.padding(top = 16.dp)) {
-                        Text("Einstellungen öffnen")
+                        Text(stringResource(R.string.remote_open_settings))
                     }
                 }
                 state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 state.error != null -> Text(
-                    "Fehler: ${state.error}",
+                    stringResource(R.string.error_prefix, state.error.orEmpty()),
                     modifier = Modifier.padding(16.dp),
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -78,20 +89,25 @@ fun RemoteScreen(viewModel: RemoteViewModel, onBack: () -> Unit, onOpenSettings:
 @Composable
 private fun RemoteList(entries: List<WebDavEntry>, onOpenFolder: (WebDavEntry) -> Unit) {
     if (entries.isEmpty()) {
-        Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Dieser Ordner ist leer.") }
+        Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(R.string.remote_empty)) }
         return
     }
+    val folderLabel = stringResource(R.string.remote_folder)
+    val fileLabel = stringResource(R.string.remote_file)
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(entries, key = { it.path }) { entry ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = entry.isDirectory) { onOpenFolder(entry) }
+                    .clickable(enabled = entry.isDirectory, role = Role.Button) { onOpenFolder(entry) }
+                    .semantics(mergeDescendants = true) {
+                        stateDescription = if (entry.isDirectory) folderLabel else fileLabel
+                    }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    if (entry.isDirectory) Icons.Filled.Folder else Icons.Filled.InsertDriveFile,
+                    if (entry.isDirectory) Icons.Filled.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
                     contentDescription = null,
                     modifier = Modifier.padding(end = 16.dp),
                 )

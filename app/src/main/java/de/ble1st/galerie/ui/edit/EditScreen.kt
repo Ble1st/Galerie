@@ -1,5 +1,10 @@
 package de.ble1st.galerie.ui.edit
 
+import androidx.compose.material.icons.automirrored.filled.RotateLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.ble1st.galerie.R
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.widget.Toast
@@ -18,8 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.RotateLeft
-import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,7 +35,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,15 +59,16 @@ private enum class DragHandle { TOP_LEFT, BOTTOM_RIGHT, NONE }
 @Composable
 fun EditScreen(viewModel: EditViewModel, itemId: Long, onBack: () -> Unit) {
     LaunchedEffect(itemId) { viewModel.load(itemId) }
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val downscaledMessage = stringResource(R.string.edit_saved_downscaled, state.savedSampleSize)
 
     LaunchedEffect(state.saved) {
         if (state.saved) {
             if (state.savedSampleSize > 1) {
                 Toast.makeText(
                     context,
-                    "Zu wenig Arbeitsspeicher – Kopie mit 1/${state.savedSampleSize} der Kantenlänge gespeichert",
+                    downscaledMessage,
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -77,11 +80,11 @@ fun EditScreen(viewModel: EditViewModel, itemId: Long, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Bearbeiten") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
+                title = { Text(stringResource(R.string.edit_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } },
                 actions = {
-                    IconButton(onClick = viewModel::rotateLeft) { Icon(Icons.Filled.RotateLeft, contentDescription = "Nach links drehen") }
-                    IconButton(onClick = viewModel::rotateRight) { Icon(Icons.Filled.RotateRight, contentDescription = "Nach rechts drehen") }
+                    IconButton(onClick = viewModel::rotateLeft) { Icon(Icons.AutoMirrored.Filled.RotateLeft, contentDescription = stringResource(R.string.edit_rotate_left)) }
+                    IconButton(onClick = viewModel::rotateRight) { Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = stringResource(R.string.edit_rotate_right)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Black,
@@ -98,7 +101,7 @@ fun EditScreen(viewModel: EditViewModel, itemId: Long, onBack: () -> Unit) {
                 }
                 if (!state.supported) {
                     Text(
-                        "Bearbeiten erfordert Android 10 oder neuer.",
+                        stringResource(R.string.edit_requires_q),
                         color = Color.White,
                         modifier = Modifier.background(Color.Black).fillMaxWidth().padding(8.dp),
                     )
@@ -107,9 +110,9 @@ fun EditScreen(viewModel: EditViewModel, itemId: Long, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().background(Color.Black).padding(16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    TextButton(onClick = viewModel::resetCrop) { Text("Zuschnitt zurücksetzen", color = Color.White) }
+                    TextButton(onClick = viewModel::resetCrop) { Text(stringResource(R.string.edit_reset_crop), color = Color.White) }
                     TextButton(onClick = viewModel::saveAsCopy, enabled = !state.saving && state.supported && !state.loading) {
-                        Text(if (state.saving) "Speichert…" else "Als Kopie speichern")
+                        Text(stringResource(if (state.saving) R.string.edit_saving else R.string.edit_save_copy))
                     }
                 }
             }
@@ -119,7 +122,7 @@ fun EditScreen(viewModel: EditViewModel, itemId: Long, onBack: () -> Unit) {
         Box(modifier = Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
                 state.loading -> CircularProgressIndicator()
-                state.bitmap == null -> Text(state.error ?: "Bild konnte nicht geladen werden", color = Color.White)
+                state.bitmap == null -> Text(state.error ?: stringResource(R.string.edit_load_failed), color = Color.White)
                 else -> CropCanvas(
                     bitmap = state.bitmap!!,
                     rotationDegrees = state.rotationDegrees,
@@ -196,7 +199,7 @@ private fun CropCanvas(
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
                 bitmap = imageBitmap,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.edit_image_description),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,
             )

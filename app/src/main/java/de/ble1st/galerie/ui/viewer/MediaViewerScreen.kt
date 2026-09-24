@@ -31,7 +31,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +48,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import de.ble1st.galerie.R
 import de.ble1st.galerie.GalerieApp
 import de.ble1st.galerie.data.MediaItem
 import de.ble1st.galerie.ui.gallery.GalleryViewModel
@@ -67,7 +69,7 @@ fun MediaViewerRoute(
     onBack: () -> Unit,
     onEdit: (MediaItem) -> Unit,
 ) {
-    val state by galleryViewModel.uiState.collectAsState()
+    val state by galleryViewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { galleryViewModel.ensureLoaded() }
 
     // Die zuletzt angezeigte ID überlebt Konfigurationswechsel und Prozess-Tod.
@@ -121,7 +123,7 @@ fun MediaViewerRoute(
                     onEdit = onEdit,
                     onTrash = trash?.let { launch -> { i: MediaItem -> launch(listOf(i.uri)) } },
                 )
-                singleLookupDone -> CenteredMessage(onBack) { Text("Element ist nicht mehr vorhanden", color = Color.White) }
+                singleLookupDone -> CenteredMessage(onBack) { Text(stringResource(R.string.viewer_item_missing), color = Color.White) }
                 else -> CenteredMessage(onBack) { CircularProgressIndicator() }
             }
         }
@@ -135,7 +137,7 @@ private fun CenteredMessage(onBack: () -> Unit, content: @Composable () -> Unit)
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black, navigationIconContentColor = Color.White),
             )
         },
@@ -189,16 +191,16 @@ fun MediaViewerScreen(
         topBar = {
             TopAppBar(
                 title = { Text(current?.displayName.orEmpty(), maxLines = 1) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } },
                 actions = {
                     if (current != null) {
-                        IconButton(onClick = { showShareSheet = true }) { Icon(Icons.Filled.Share, contentDescription = "Teilen") }
+                        IconButton(onClick = { showShareSheet = true }) { Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.action_share)) }
                     }
                     if (current != null && !current.isVideo) {
-                        IconButton(onClick = { onEdit(current) }) { Icon(Icons.Filled.Edit, contentDescription = "Bearbeiten") }
+                        IconButton(onClick = { onEdit(current) }) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.action_edit)) }
                     }
                     if (current != null && onTrash != null) {
-                        IconButton(onClick = { onTrash(current) }) { Icon(Icons.Filled.Delete, contentDescription = "In den Papierkorb") }
+                        IconButton(onClick = { onTrash(current) }) { Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_trash)) }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

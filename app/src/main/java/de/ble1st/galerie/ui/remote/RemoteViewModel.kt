@@ -3,6 +3,7 @@ package de.ble1st.galerie.ui.remote
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.ble1st.galerie.R
 import de.ble1st.galerie.GalerieApp
 import de.ble1st.galerie.data.WebDavClient
 import de.ble1st.galerie.data.WebDavEntry
@@ -48,7 +49,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                     val sorted = entries.sortedWith(compareByDescending<WebDavEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
                     _uiState.update { it.copy(loading = false, entries = sorted) }
                 },
-                onFailure = { error -> _uiState.update { it.copy(loading = false, error = error.message ?: "Unbekannter Fehler") } },
+                onFailure = { error -> _uiState.update { it.copy(loading = false, error = error.message ?: getApplication<Application>().getString(R.string.error_unknown)) } },
             )
         }
     }

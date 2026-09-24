@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import de.ble1st.galerie.GalerieApp
+import de.ble1st.galerie.R
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -118,16 +119,16 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(WARNING_CHANNEL_ID, "WebDAV-Upload-Warnungen", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(WARNING_CHANNEL_ID, applicationContext.getString(R.string.upload_channel_warnings), NotificationManager.IMPORTANCE_HIGH),
             )
         }
         val text = if (displayNames.size == 1) {
-            "„${displayNames.first()}“ wurde nicht hochgeladen: Standort konnte nicht sicher entfernt werden."
+            applicationContext.getString(R.string.upload_skipped_single, displayNames.first())
         } else {
-            "${displayNames.size} Dateien wurden nicht hochgeladen: Standort konnte nicht sicher entfernt werden."
+            applicationContext.resources.getQuantityString(R.plurals.upload_skipped_multiple, displayNames.size, displayNames.size)
         }
         val notification = NotificationCompat.Builder(applicationContext, WARNING_CHANNEL_ID)
-            .setContentTitle("Upload übersprungen")
+            .setContentTitle(applicationContext.getString(R.string.upload_skipped_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSmallIcon(android.R.drawable.stat_notify_error)
@@ -141,12 +142,12 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "WebDAV-Upload", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CHANNEL_ID, applicationContext.getString(R.string.upload_channel_progress), NotificationManager.IMPORTANCE_LOW),
             )
         }
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setContentTitle("Fotos werden hochgeladen")
-            .setContentText("$done von $total")
+            .setContentTitle(applicationContext.getString(R.string.upload_progress_title))
+            .setContentText(applicationContext.getString(R.string.upload_progress_text, done, total))
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setOngoing(true)
             .setProgress(total, done, false)

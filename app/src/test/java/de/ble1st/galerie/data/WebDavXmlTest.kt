@@ -2,7 +2,11 @@ package de.ble1st.galerie.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import javax.xml.parsers.DocumentBuilder
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.ParserConfigurationException
 
 class WebDavXmlTest {
 
@@ -100,5 +104,56 @@ class WebDavXmlTest {
         """.trimIndent()
 
         WebDavXml.parseMultistatus(xml)
+    }
+
+    /**
+     * Bildet Androids eingebauten DOM-Parser nach: kennt nur die Standard-Features und wirft für
+     * jedes andere Feature (disallow-doctype-decl, secure-processing, …) eine
+     * ParserConfigurationException, ebenso für XInclude. Genau daran scheiterte die Remote-Liste
+     * früher auf dem Gerät, während die JVM-Tests grün waren.
+     */
+    private class AndroidLikeFactory : DocumentBuilderFactory() {
+        private val delegate = DocumentBuilderFactory.newInstance()
+        var rejectedFeatures = 0
+
+        override fun newDocumentBuilder(): DocumentBuilder {
+            delegate.isNamespaceAware = isNamespaceAware
+            return delegate.newDocumentBuilder()
+        }
+        override fun setAttribute(name: String?, value: Any?) = throw IllegalArgumentException(name)
+        override fun getAttribute(name: String?): Any = throw IllegalArgumentException(name)
+        override fun setFeature(name: String?, value: Boolean) {
+            rejectedFeatures++
+            throw ParserConfigurationException(name)
+        }
+        override fun getFeature(name: String?): Boolean = throw ParserConfigurationException(name)
+        override fun setXIncludeAware(state: Boolean) = throw UnsupportedOperationException("XInclude")
+    }
+
+    @Test
+    fun `haertung wirft nicht, wenn der Parser die Features nicht kennt`() {
+        val factory = AndroidLikeFactory()
+
+        val hardened = WebDavXml.hardenedFactory(factory)
+
+        assertTrue(hardened.isNamespaceAware)
+        assertEquals(5, factory.rejectedFeatures) // alle einzeln versucht, keiner hat abgebrochen
+        val doc = hardened.newDocumentBuilder().parse("<D:multistatus xmlns:D=\"DAV:\"/>".byteInputStream())
+        assertEquals("multistatus", doc.documentElement.localName)
+    }
+
+    @Test
+    fun `DOCTYPE wird auf einem Parser mit Feature-Unterstuetzung abgelehnt`() {
+        val xml = """
+            <?xml version="1.0"?>
+            <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+            <D:multistatus xmlns:D="DAV:"><D:response><D:href>&xxe;</D:href></D:response></D:multistatus>
+        """.trimIndent()
+        try {
+            WebDavXml.parseMultistatus(xml)
+            fail("DOCTYPE hätte abgelehnt werden müssen")
+        } catch (_: org.xml.sax.SAXParseException) {
+            // erwartet
+        }
     }
 }

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Nur das eigene Unterverzeichnis für geteilte Kopien (GPS-bereinigt, siehe ShareBottomSheet) –
+     nicht der ganze Cache, in dem u. a. Coils Bild-Cache, Upload- und Bearbeitungs-Zwischendateien
+     liegen. -->
 <paths>
-    <cache-path name="shared_files" path="." />
+    <cache-path name="shared_files" path="shared/" />
 </paths>

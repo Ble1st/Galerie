@@ -43,6 +43,11 @@ class WebDavClient(private val config: WebDavConfig) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
+        // Keine Weiterleitung von https:// auf http:// folgen: Klartext ist per Network-Security-
+        // Config global erlaubt (selbstgehostete Server), eine Umleitung würde Fotos sonst
+        // unbemerkt unverschlüsselt hochladen, obwohl der Nutzer https:// eingetragen hat.
+        // (Den Authorization-Header entfernt OkHttp bei so einem Wechsel ohnehin.)
+        .followSslRedirects(false)
         .build()
 
     private val baseUrl = run {

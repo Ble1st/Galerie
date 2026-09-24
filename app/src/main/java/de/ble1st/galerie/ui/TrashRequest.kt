@@ -1,5 +1,6 @@
 package de.ble1st.galerie.ui
 
+import de.ble1st.galerie.R
 import android.app.Activity
 import android.net.Uri
 import android.os.Build
@@ -11,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 
 /**
  * Verschiebt Medien über den Systemdialog in den Papierkorb des MediaStore (Android 11+). Das
@@ -22,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 fun rememberTrashLauncher(onTrashed: () -> Unit): ((List<Uri>) -> Unit)? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
     val context = LocalContext.current
+    val resources = LocalResources.current
     val currentOnTrashed = rememberUpdatedState(onTrashed)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) currentOnTrashed.value()
@@ -32,7 +35,7 @@ fun rememberTrashLauncher(onTrashed: () -> Unit): ((List<Uri>) -> Unit)? {
                 val pendingIntent = MediaStore.createTrashRequest(context.contentResolver, uris, true)
                 launcher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
             } catch (e: Exception) {
-                Toast.makeText(context, "Löschen nicht möglich: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.trash_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
             }
         }
     }

@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.ble1st.galerie.R
 import de.ble1st.galerie.GalerieApp
 import de.ble1st.galerie.data.MediaItem
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
             val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
             val item = getApplication<GalerieApp>().mediaRepository.loadMetadata(uri)
             if (item == null) {
-                _uiState.update { it.copy(loading = false, error = "Bild ist nicht mehr vorhanden") }
+                _uiState.update { it.copy(loading = false, error = getApplication<Application>().getString(R.string.edit_item_missing)) }
                 return@launch
             }
             sourceItem = item
@@ -86,7 +87,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             _uiState.update {
-                it.copy(loading = false, bitmap = bitmap, error = if (bitmap == null) "Bild konnte nicht geladen werden" else null)
+                it.copy(loading = false, bitmap = bitmap, error = if (bitmap == null) getApplication<Application>().getString(R.string.edit_load_failed) else null)
             }
         }
     }
@@ -172,7 +173,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { renderAndInsert(item, state) } }
             result.onSuccess { sample -> _uiState.update { it.copy(saving = false, saved = true, savedSampleSize = sample) } }
-            result.onFailure { e -> _uiState.update { it.copy(saving = false, error = e.message ?: "Speichern fehlgeschlagen") } }
+            result.onFailure { e -> _uiState.update { it.copy(saving = false, error = e.message ?: getApplication<Application>().getString(R.string.edit_save_failed)) } }
         }
     }
 
