@@ -241,6 +241,9 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Die beiden Ausnahmen unten raeumen nur den Pending-Eintrag auf und werfen weiter bzw.
+    // protokollieren das Aufraeumen; jede andere Ausnahme muss unveraendert zum Aufrufer.
+    @Suppress("TooGenericExceptionCaught")
     private fun insertIntoMediaStore(item: MediaItem, file: File) {
         val resolver = getApplication<Application>().contentResolver
         val baseName = item.displayName.substringBeforeLast('.', item.displayName)

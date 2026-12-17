@@ -34,7 +34,9 @@ fun rememberTrashLauncher(onTrashed: () -> Unit): ((List<Uri>) -> Unit)? {
             try {
                 val pendingIntent = MediaStore.createTrashRequest(context.contentResolver, uris, true)
                 launcher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
-            } catch (e: Exception) {
+            } catch (e: IllegalArgumentException) {
+                Toast.makeText(context, resources.getString(R.string.trash_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+            } catch (e: IllegalStateException) {
                 Toast.makeText(context, resources.getString(R.string.trash_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
             }
         }

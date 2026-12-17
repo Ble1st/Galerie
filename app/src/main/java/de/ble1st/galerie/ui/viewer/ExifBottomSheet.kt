@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
 import de.ble1st.galerie.R
 import de.ble1st.galerie.data.MediaItem
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -110,7 +111,9 @@ private fun readExif(context: Context, item: MediaItem): ExifState = try {
             )
         } ?: ExifState.Message(context.getString(R.string.exif_unreadable))
     }
-} catch (e: Exception) {
+} catch (e: IOException) {
+    ExifState.Message(context.getString(R.string.exif_error, e.message ?: e.javaClass.simpleName))
+} catch (e: IllegalArgumentException) {
     ExifState.Message(context.getString(R.string.exif_error, e.message ?: e.javaClass.simpleName))
 }
 
