@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 
 /**
@@ -111,7 +112,13 @@ object LocationStripper {
                 }
             }
             StripOutcome.Stripped(temp)
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            temp.delete()
+            StripOutcome.Failed
+        } catch (e: IllegalArgumentException) {
+            temp.delete()
+            StripOutcome.Failed
+        } catch (e: SecurityException) {
             temp.delete()
             StripOutcome.Failed
         }
