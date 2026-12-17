@@ -72,6 +72,11 @@
 
     <!-- WebDAV-Einstellungen -->
     <string name="settings_title">WebDAV-Einstellungen</string>
+    <string name="settings_sync_title">Synchronisation</string>
+    <string name="settings_ueber">Über</string>
+    <string name="lizenzen_title">Lizenzen</string>
+    <string name="lizenzen_eigene">Lizenz</string>
+    <string name="lizenzen_drittanbieter">Drittanbieter-Hinweise</string>
     <string name="settings_intro">Zugangsdaten werden nur auf diesem Gerät gespeichert; das Passwort liegt verschlüsselt über den Android-Keystore ab, niemals im Klartext.</string>
     <string name="settings_server_url">Server-Adresse (https://…)</string>
     <string name="settings_username">Benutzername</string>

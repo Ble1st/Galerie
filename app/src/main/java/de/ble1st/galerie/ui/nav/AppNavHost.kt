@@ -13,6 +13,8 @@ import de.ble1st.galerie.ui.gallery.GalleryScreen
 import de.ble1st.galerie.ui.gallery.GalleryViewModel
 import de.ble1st.galerie.ui.remote.RemoteScreen
 import de.ble1st.galerie.ui.remote.RemoteViewModel
+import de.ble1st.galerie.ui.settings.LizenzScreen
+import de.ble1st.galerie.ui.settings.SettingsScreen
 import de.ble1st.galerie.ui.settings.WebDavSettingsScreen
 import de.ble1st.galerie.ui.settings.WebDavSettingsViewModel
 import de.ble1st.galerie.ui.viewer.MediaViewerRoute
@@ -20,6 +22,8 @@ import de.ble1st.galerie.ui.viewer.MediaViewerRoute
 private object Routes {
     const val GALLERY = "gallery"
     const val SETTINGS = "settings"
+    const val WEBDAV = "webdav"
+    const val LIZENZEN = "lizenzen"
     const val REMOTE = "remote"
     const val VIEWER = "viewer/{id}"
     const val EDIT = "edit/{id}"
@@ -63,8 +67,18 @@ fun AppNavHost() {
             EditScreen(viewModel = editViewModel, itemId = id, onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenWebDav = { navController.navigate(Routes.WEBDAV) },
+                onOpenLizenzen = { navController.navigate(Routes.LIZENZEN) },
+            )
+        }
+        composable(Routes.WEBDAV) {
             val viewModel: WebDavSettingsViewModel = viewModel()
             WebDavSettingsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+        }
+        composable(Routes.LIZENZEN) {
+            LizenzScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.REMOTE) {
             val viewModel: RemoteViewModel = viewModel()
